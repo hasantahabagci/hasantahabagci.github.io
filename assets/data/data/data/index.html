@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light dark">
+<title>İstatistik</title>
+<!-- Private stats page. Not linked from the site and not counted.
+     The numbers live on GoatCounter; this page only shows them, using an API
+     key that is typed in here and kept in this browser's localStorage. -->
+<style>
+  :root {
+    --bg: #ffffff; --surface: #ffffff; --text: #1f1f1f; --muted: #5f6368;
+    --rule: #e6e6e6; --track: #f1f3f4; --link: #1772d0;
+    --series-1: #257de0; --error: #b3261e;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #161616; --surface: #1d1d1d; --text: #e4e4e4; --muted: #a0a0a0;
+      --rule: #2e2e2e; --track: #262626; --link: #6cb2ff;
+      --series-1: #338ced; --error: #f2b8b5;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  main { max-width: 960px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { font-size: 22px; font-weight: 600; margin: 0 0 4px; }
+  h2 { font-size: 15px; font-weight: 600; margin: 0 0 12px; }
+  .sub { color: var(--muted); margin: 0 0 24px; }
+  a { color: var(--link); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  button, input, select {
+    font: inherit; color: var(--text); background: var(--surface);
+    border: 1px solid var(--rule); border-radius: 6px; padding: 6px 10px;
+  }
+  button { cursor: pointer; }
+  button.primary { background: var(--series-1); border-color: var(--series-1); color: #fff; }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 24px; }
+  .toolbar .spacer { flex: 1; }
+  .seg { display: inline-flex; border: 1px solid var(--rule); border-radius: 6px; overflow: hidden; }
+  .seg button { border: 0; border-radius: 0; border-right: 1px solid var(--rule); }
+  .seg button:last-child { border-right: 0; }
+  .seg button[aria-pressed="true"] { background: var(--track); font-weight: 600; }
+  .muted { color: var(--muted); }
+  .error { color: var(--error); }
+  .hidden { display: none !important; }
+
+  #login { max-width: 520px; }
+  #login label { display: block; margin: 14px 0 4px; font-weight: 600; }
+  #login input { width: 100%; }
+  #login ol { padding-left: 20px; color: var(--muted); }
+
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 28px; }
+  .tile { border: 1px solid var(--rule); border-radius: 8px; padding: 14px 16px; background: var(--surface); }
+  .tile .label { color: var(--muted); font-size: 13px; }
+  .tile .value { font-size: 28px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.2; }
+
+  .card { border: 1px solid var(--rule); border-radius: 8px; padding: 16px; background: var(--surface); }
+  .chart-card { margin-bottom: 28px; position: relative; }
+  #chart { width: 100%; height: 200px; display: block; }
+  #chart .grid { stroke: var(--rule); stroke-width: 1; }
+  #chart .axis { fill: var(--muted); font-size: 11px; }
+  #chart .bar { fill: var(--series-1); }
+  #chart .hit { fill: transparent; }
+  #chart .hit:hover + .bar, #chart .bar.on { opacity: 0.75; }
+  #tip {
+    position: absolute; pointer-events: none; background: var(--text); color: var(--bg);
+    font-size: 12px; padding: 4px 8px; border-radius: 4px; white-space: nowrap;
+    transform: translate(-50%, -100%); margin-top: -6px;
+  }
+  details { margin-top: 10px; }
+  details summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+  details table { border-collapse: collapse; margin-top: 8px; font-size: 13px; }
+  details td, details th { padding: 2px 16px 2px 0; text-align: left; font-variant-numeric: tabular-nums; }
+
+  .lists { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
+  .list .row { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 5px 0; }
+  .list .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+  .list .name small { color: var(--muted); }
+  .list .num { font-variant-numeric: tabular-nums; font-size: 14px; }
+  .list .bar { grid-column: 1 / -1; height: 4px; background: var(--track); border-radius: 2px; overflow: hidden; }
+  .list .bar span { display: block; height: 100%; background: var(--series-1); border-radius: 2px; }
+  .list .empty { color: var(--muted); font-size: 14px; }
+  .list.wide { grid-column: 1 / -1; }
+  footer { margin-top: 28px; color: var(--muted); font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Site istatistikleri</h1>
+  <p class="sub">hasantahabagci.github.io · veriler <a id="gc-link" href="https://hasantahabagci.goatcounter.com" target="_blank" rel="noopener">GoatCounter</a>'da tutuluyor</p>
+
+  <!-- Login: shown until an API key is saved -->
+  <section id="login" class="hidden">
+    <p>Bu sayfa verileri GoatCounter API'sinden okur. Bir kez API anahtarı gir; anahtar yalnızca bu tarayıcıda saklanır.</p>
+    <ol>
+      <li>GoatCounter'a giriş yap → sağ üstte kullanıcı adın → <b>API</b>.</li>
+      <li>Yeni anahtar oluştur, yalnızca <b>Read statistics</b> iznini işaretle.</li>
+      <li>Anahtarı aşağıya yapıştır.</li>
+    </ol>
+    <form id="login-form">
+      <label for="code">GoatCounter kodu <span class="muted">(dokunma; zaten doğru)</span></label>
+      <input id="code" value="hasantahabagci" autocomplete="off" spellcheck="false">
+      <label for="token">API anahtarı</label>
+      <input id="token" type="password" autocomplete="off" spellcheck="false" required>
+      <p><button class="primary" type="submit">Kaydet ve göster</button></p>
+      <p id="login-error" class="error"></p>
+    </form>
+  </section>
+
+  <!-- Dashboard -->
+  <section id="dash" class="hidden">
+    <div class="toolbar">
+      <div class="seg" role="group" aria-label="Zaman aralığı">
+        <button type="button" data-days="1">24 saat</button>
+        <button type="button" data-days="7">7 gün</button>
+        <button type="button" data-days="30" aria-pressed="true">30 gün</button>
+        <button type="button" data-days="90">90 gün</button>
+        <button type="button" data-days="365">1 yıl</button>
+      </div>
+      <span id="status" class="muted"></span>
+      <span class="spacer"></span>
+      <label class="muted"><input type="checkbox" id="skip"> Bu tarayıcıdaki ziyaretlerimi sayma</label>
+      <button type="button" id="logout">Anahtarı unut</button>
+    </div>
+
+    <div class="tiles">
+      <div class="tile"><div class="label">Ziyaretçi</div><div class="value" id="t-visitors">–</div></div>
+      <div class="tile"><div class="label">Bugün</div><div class="value" id="t-today">–</div></div>
+      <div class="tile"><div class="label">Tıklayan ziyaretçi</div><div class="value" id="t-events">–</div></div>
+      <div class="tile"><div class="label">Ülke</div><div class="value" id="t-countries">–</div></div>
+    </div>
+
+    <div class="card chart-card">
+      <h2>Günlük ziyaretçi</h2>
+      <svg id="chart" role="img" aria-label="Günlük ziyaretçi sayısı"></svg>
+      <div id="tip" class="hidden"></div>
+      <details><summary>Tablo olarak göster</summary><table id="chart-table"></table></details>
+    </div>
+
+    <div class="lists">
+      <div class="card list wide"><h2>En çok tıklanan linkler</h2><div id="l-clicks"></div></div>
+      <div class="card list"><h2>Nereden geldiler</h2><div id="l-refs"></div></div>
+      <div class="card list"><h2>Ülkeler</h2><div id="l-locations"></div></div>
+      <div class="card list"><h2>Sayfalar</h2><div id="l-pages"></div></div>
+      <div class="card list"><h2>Tarayıcılar</h2><div id="l-browsers"></div></div>
+      <div class="card list"><h2>İşletim sistemleri</h2><div id="l-systems"></div></div>
+      <div class="card list"><h2>Ekran boyutu</h2><div id="l-sizes"></div></div>
+    </div>
+
+    <footer>Sayılar tekil ziyaretçidir: aynı kişinin aynı gün tekrar girmesi bir kez sayılır. Tıklamalar <code>click: …</code> olayları olarak kaydedilir.</footer>
+  </section>
+</main>
+
+<script>
+(function () {
+  'use strict';
+  var KEY = 'gc-dash-token', CODE = 'gc-dash-code';
+  var $ = function (id) { return document.getElementById(id); };
+  var days = 30;
+
+  // ---------- API ----------
+  // Accepts "hasantahabagci", "hasantahabagci.goatcounter.com" or a full URL.
+  function cleanCode(v) {
+    v = (v || '').trim().toLowerCase().replace(/^https?:\/\//, '').split(/[\/?#]/)[0].replace(/\.goatcounter\.com$/, '');
+    return /^[a-z0-9-]{1,40}$/.test(v) ? v : 'hasantahabagci';
+  }
+  function base() { return 'https://' + cleanCode(localStorage.getItem(CODE)) + '.goatcounter.com/api/v0'; }
+  var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+
+  // GoatCounter allows 4 requests per second, so requests go one at a time.
+  var queue = Promise.resolve();
+  function api(path, params) {
+    var run = function () {
+      var q = new URLSearchParams(params || {}).toString();
+      return fetch(base() + path + (q ? '?' + q : ''), {
+        headers: { 'Authorization': 'Bearer ' + localStorage.getItem(KEY), 'Content-Type': 'application/json' }
+      }).then(function (res) {
+        if (res.status === 401 || res.status === 403 || res.status === 400) {
+          // GoatCounter explains the problem in {"error": "..."}; keep it.
+          return res.text().then(function (t) {
+            var msg = t; try { var j = JSON.parse(t); msg = j.error || (j.errors && JSON.stringify(j.errors)) || t; } catch (e) {}
+            var err = new Error(res.status === 401 ? 'auth' : res.status === 403 ? 'perm' : 'bad');
+            err.detail = String(msg).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200);
+            throw err;
+          });
+        }
+        if (res.status === 429) return wait(1200).then(run);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.json();
+      });
+    };
+    var p = queue.then(function () { return wait(280); }).then(run);
+    queue = p.catch(function () {});
+    return p;
+  }
+
+  function range() {
+    var end = new Date(); end.setUTCMinutes(0, 0, 0); end.setUTCHours(end.getUTCHours() + 1);
+    var start = new Date(end.getTime() - days * 864e5);
+    var iso = function (d) { return d.toISOString().replace(/\.\d+Z$/, 'Z'); };
+    return { start: iso(start), end: iso(end) };
+  }
+
+  // ---------- Rendering ----------
+  var fmt = function (n) { return (n || 0).toLocaleString('tr-TR'); };
+  var esc = function (s) { var d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; };
+
+  function list(el, rows, emptyText) {
+    if (!rows.length) { el.innerHTML = '<div class="empty">' + esc(emptyText || 'Henüz veri yok.') + '</div>'; return; }
+    var max = Math.max.apply(null, rows.map(function (r) { return r.count; })) || 1;
+    el.innerHTML = rows.map(function (r) {
+      return '<div class="row" title="' + esc(r.tip || r.name) + '">' +
+        '<div class="name">' + esc(r.name) + (r.sub ? ' <small>' + esc(r.sub) + '</small>' : '') + '</div>' +
+        '<div class="num">' + fmt(r.count) + '</div>' +
+        '<div class="bar"><span style="width:' + Math.max(2, r.count / max * 100) + '%"></span></div></div>';
+    }).join('');
+  }
+
+  function chart(series) {
+    var svg = $('chart'), tip = $('tip');
+    var W = svg.clientWidth || 900, H = 200, L = 34, R = 6, T = 10, B = 22;
+    var max = Math.max(1, Math.max.apply(null, series.map(function (d) { return d.v; })));
+    var step = Math.pow(10, Math.floor(Math.log10(max)));
+    var top = Math.ceil(max / step) * step; if (top / step > 5 && step >= 1) top = Math.ceil(max / (step * 2)) * step * 2;
+    var n = series.length, bw = (W - L - R) / n, gap = Math.min(2, bw * 0.2);
+    var y = function (v) { return T + (H - T - B) * (1 - v / top); };
+    var out = '';
+    [0, top / 2, top].forEach(function (g) {
+      out += '<line class="grid" x1="' + L + '" x2="' + (W - R) + '" y1="' + y(g) + '" y2="' + y(g) + '"/>' +
+             '<text class="axis" x="' + (L - 6) + '" y="' + (y(g) + 4) + '" text-anchor="end">' + fmt(Math.round(g)) + '</text>';
+    });
+    var every = Math.ceil(n / 8);
+    series.forEach(function (d, i) {
+      var x = L + i * bw, h = Math.max(0, y(0) - y(d.v)), r = Math.min(4, (bw - gap) / 2, h);
+      var bx = x + gap / 2, bwid = Math.max(1, bw - gap), by = y(d.v), base = y(0);
+      // Bar with rounded top corners, flat on the baseline.
+      var path = h <= 0 ? '' : 'M' + bx + ',' + base + 'V' + (by + r) + 'Q' + bx + ',' + by + ' ' + (bx + r) + ',' + by +
+        'H' + (bx + bwid - r) + 'Q' + (bx + bwid) + ',' + by + ' ' + (bx + bwid) + ',' + (by + r) + 'V' + base + 'Z';
+      out += '<rect class="hit" data-i="' + i + '" x="' + x + '" y="' + T + '" width="' + bw + '" height="' + (H - T - B) + '"/>';
+      out += '<path class="bar" d="' + path + '"/>';
+      if (i % every === 0) out += '<text class="axis" x="' + (x + bw / 2) + '" y="' + (H - 6) + '" text-anchor="middle">' + esc(d.short) + '</text>';
+    });
+    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+    svg.innerHTML = out;
+    svg.onmousemove = function (e) {
+      var t = e.target.closest('.hit');
+      if (!t) { tip.classList.add('hidden'); return; }
+      var d = series[+t.getAttribute('data-i')];
+      var box = svg.getBoundingClientRect(), card = svg.parentNode.getBoundingClientRect();
+      var cx = box.left - card.left + (parseFloat(t.getAttribute('x')) + bw / 2) * box.width / W;
+      tip.textContent = d.long + ': ' + fmt(d.v) + ' ziyaretçi';
+      tip.style.left = cx + 'px';
+      tip.style.top = (box.top - card.top + y(d.v) * box.height / H) + 'px';
+      tip.classList.remove('hidden');
+    };
+    svg.onmouseleave = function () { tip.classList.add('hidden'); };
+    $('chart-table').innerHTML = '<tr><th>Gün</th><th>Ziyaretçi</th></tr>' +
+      series.slice().reverse().map(function (d) { return '<tr><td>' + esc(d.long) + '</td><td>' + fmt(d.v) + '</td></tr>'; }).join('');
+  }
+
+  // ---------- Load ----------
+  var lastSeries = null;
+  function load() {
+    var r = range(), status = $('status');
+    status.textContent = 'Yükleniyor…'; status.className = 'muted';
+    var stats = function (page, limit) { return api('/stats/' + page, { start: r.start, end: r.end, limit: limit || 10 }).then(function (j) { return j.stats || []; }); };
+    var toRows = function (s) { return s.map(function (x) { return { name: x.name || '(bilinmiyor)', count: x.count }; }); };
+
+    var hitsP = api('/stats/hits', { start: r.start, end: r.end, limit: 100 });
+    var totalP = api('/stats/total', { start: r.start, end: r.end });
+
+    var totalDone = totalP.then(function (t) {
+      $('t-visitors').textContent = fmt((t.total || 0) - (t.total_events || 0));
+      $('t-events').textContent = fmt(t.total_events);
+    });
+
+    var hitsDone = hitsP.then(function (h) {
+      var hits = h.hits || [];
+      var pages = hits.filter(function (x) { return !x.event; });
+      var clicks = hits.filter(function (x) { return x.event; });
+      list($('l-pages'), pages.map(function (x) { return { name: x.path, sub: x.title && x.title !== x.path ? x.title : '', count: x.count }; }));
+      list($('l-clicks'), clicks.map(function (x) {
+        var dest = x.path.replace(/^click:\s*/, '');
+        return { name: x.title || dest, sub: x.title ? dest : '', count: x.count, tip: dest };
+      }), 'Henüz tıklama yok.');
+
+      // Daily visitors: sum of page (non-event) visitors per day.
+      var byDay = {};
+      pages.forEach(function (p) { (p.stats || []).forEach(function (s) { byDay[s.day] = (byDay[s.day] || 0) + (s.daily || 0); }); });
+      var keys = Object.keys(byDay).sort();
+      var series = keys.map(function (k) {
+        var d = new Date(k + 'T00:00:00');
+        return { v: byDay[k], short: d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' }),
+                 long: d.toLocaleDateString('tr-TR', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' }) };
+      });
+      lastSeries = series;
+      chart(series);
+      var today = new Date(); var tk = today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0') + '-' + String(today.getDate()).padStart(2, '0');
+      $('t-today').textContent = fmt(byDay[tk] || 0);
+    });
+
+    var refsP = stats('toprefs', 10).then(function (s) { list($('l-refs'), s.map(function (x) { return { name: x.name || '(doğrudan / bilinmiyor)', count: x.count }; })); });
+    var locP = stats('locations', 50).then(function (s) {
+      $('t-countries').textContent = fmt(s.filter(function (x) { return x.name; }).length);
+      list($('l-locations'), toRows(s.slice(0, 10)));
+    });
+    var brP = stats('browsers', 8).then(function (s) { list($('l-browsers'), toRows(s)); });
+    var sysP = stats('systems', 8).then(function (s) { list($('l-systems'), toRows(s)); });
+    var sizeP = stats('sizes', 8).then(function (s) { list($('l-sizes'), toRows(s)); });
+
+    Promise.all([totalDone, hitsDone, refsP, locP, brP, sysP, sizeP]).then(function () {
+      status.textContent = 'Güncellendi ' + new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+    }).catch(function (err) {
+      if (err.message === 'auth') { logout(); $('login-error').textContent = 'GoatCounter anahtarı kabul etmedi' + (err.detail ? ': ' + err.detail : '.'); return; }
+      status.className = 'error';
+      status.textContent = err.message === 'perm' ? 'Anahtarın "Read statistics" izni yok' + (err.detail ? ' (' + err.detail + ')' : '.')
+        : err.message === 'bad' ? 'GoatCounter isteği reddetti: ' + err.detail
+        : /fetch|NetworkError|Load failed/i.test(err.message) ? 'GoatCounter\'a ulaşılamadı. Büyük ihtimalle reklam/izleyici engelleyici (uBlock, AdBlock, Ghostery, Brave Shields…) goatcounter.com\'u engelliyor; bu sayfada engelleyiciyi kapatıp yenile.' : 'Hata: ' + err.message;
+    });
+  }
+
+  // ---------- Wiring ----------
+  function show() {
+    var has = !!localStorage.getItem(KEY);
+    $('login').classList.toggle('hidden', has);
+    $('dash').classList.toggle('hidden', !has);
+    $('gc-link').href = 'https://' + (localStorage.getItem(CODE) || 'hasantahabagci') + '.goatcounter.com';
+    if (has) load();
+  }
+  function logout() { localStorage.removeItem(KEY); show(); }
+
+  $('login-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    localStorage.setItem(CODE, cleanCode($('code').value));
+    // Tolerate a pasted "Bearer …" or surrounding whitespace/newlines.
+    localStorage.setItem(KEY, $('token').value.replace(/^\s*bearer\s+/i, '').replace(/\s+/g, ''));
+    $('token').value = ''; $('login-error').textContent = '';
+    show();
+  });
+  $('logout').addEventListener('click', logout);
+  document.querySelectorAll('.seg button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      document.querySelectorAll('.seg button').forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+      days = +b.getAttribute('data-days'); load();
+    });
+  });
+  // count.js skips counting when localStorage.skipgc is "t" (same origin as the site).
+  $('skip').checked = localStorage.getItem('skipgc') === 't';
+  $('skip').addEventListener('change', function () {
+    if (this.checked) localStorage.setItem('skipgc', 't'); else localStorage.removeItem('skipgc');
+  });
+  var rt; window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(function () { if (lastSeries) chart(lastSeries); }, 150); });
+
+  show();
+})();
+</script>
+</body>
+</html>
